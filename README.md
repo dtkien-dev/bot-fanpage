@@ -1,36 +1,63 @@
 # Bot like bình luận trên Fanpage
 
-**Mục tiêu:** tự like bình luận mới trên Fanpage bạn quản lý, qua Graph API chính thức.
+Tự like bình luận mới trên Fanpage bạn quản lý, qua Graph API chính thức của Facebook.
 
-**Học được:** gọi HTTP, đọc JSON, xử lý lỗi mạng, giữ bí mật token.
+Đây là dự án học Rust: gọi HTTP, đọc JSON, xử lý lỗi mạng và giữ bí mật token.
 
-**Folder code:** `~/source-code/bot-fanpage`
+**Chưa chạy với Fanpage thật.** Code mới được thử với một máy chủ giả lập Facebook.
 
-**Thư viện:** `ureq`, `serde`, `serde_json`.
+## Chuẩn bị
 
-**Vì sao không dùng Rattle:** chưa thấy thư viện TLS/HTTP dùng ngay trong repo Rattle.
+1. Có một Fanpage do bạn quản lý. Nên tạo một Page riêng để thử.
+2. Tạo app trên [developers.facebook.com](https://developers.facebook.com).
+3. Mở [Graph API Explorer](https://developers.facebook.com/tools/explorer), chọn app đó và xin các quyền `pages_show_list`, `pages_read_engagement`, `pages_read_user_content`, `pages_manage_engagement`.
+4. Chọn Page ở mục User or Page để lấy **Page access token**. Token lấy ở đây chỉ dùng được trong thời gian ngắn.
+5. Gửi yêu cầu `me?fields=id,name` trong Explorer để lấy ID của Page.
 
-## Các bước
+## Chạy
 
-1. Tạo app trên developers.facebook.com, xin `pages_show_list`, `pages_read_engagement`, `pages_read_user_content`, `pages_manage_engagement`. Đối chiếu tên quyền với tài liệu Meta hiện tại.
-2. Thử bằng Graph API Explorer trước khi viết code:
-   - `GET /{page-id}/posts`
-   - `GET /{post-id}/comments?fields=id,message,user_likes`
-   - `POST /{comment-id}/likes`
-3. Viết luồng: lấy bài gần đây → lấy hết các trang bình luận → bỏ qua mục đã like → like → ghi log.
-4. Thêm `--dry-run`: chỉ in ra, không like.
-5. Token hết hạn, thiếu quyền hoặc chạm giới hạn tần suất: báo rõ và dừng.
-6. Chạy định kỳ bằng `launchd` hoặc `cron`, 5-10 phút một lần.
+Đã thử biên dịch với Rust 1.101 trên macOS. Chạy trong Terminal, thay `123456` bằng ID của Page:
 
-## Kiểm tra
+```sh
+export FB_PAGE_ID=123456
+read -s FB_PAGE_TOKEN && export FB_PAGE_TOKEN
+```
 
-- Test hàm chọn bình luận: đã like thì bỏ qua, chưa like thì chọn.
-- `--dry-run` không gửi yêu cầu POST nào.
-- Chạy thật trên một bài thử nghiệm, lần chạy thứ hai không like thêm gì.
+Sau dòng thứ hai, dán token rồi nhấn Enter. Token không hiện trên màn hình và không lưu vào lịch sử lệnh.
+
+Chạy thử trước, chỉ in ra bình luận sẽ like:
+
+```sh
+cargo run -- --dry-run
+```
+
+Đúng như ý thì like thật:
+
+```sh
+cargo run
+```
+
+Chạy lại mỗi 10 phút, nhấn Ctrl+C để dừng. Vòng lặp tự dừng khi có lỗi:
+
+```sh
+while cargo run; do sleep 600; done
+```
+
+## Cách hoạt động
+
+- Xem 10 bài mới nhất và các bình luận trực tiếp dưới bài. Không xem câu trả lời bên trong bình luận.
+- Bỏ qua bình luận Page đã like, nên chạy lại không like trùng.
+- Mỗi lần chạy like tối đa 50 bình luận, phần còn lại để lần sau.
+- Token hết hạn, thiếu quyền hoặc gọi quá nhiều thì báo rõ và dừng ngay.
+- Bình luận bị Facebook từ chối, ví dụ vừa bị xóa, thì bỏ qua và làm tiếp.
 
 ## An toàn
 
-- Token để trong biến môi trường, không ghi vào code, log hay Git.
-- Chỉ dùng cho Page mình quản lý, không dùng tài khoản cá nhân hay nick ảo.
+- Không ghi token vào code, Git hay gửi cho người khác. Ai có token thì điều khiển được Page.
+- Chỉ dùng cho Page mình quản lý. Không dùng tài khoản cá nhân hay nick ảo.
 
-**Chưa làm:** webhook, nhiều Page, giao diện. Phục vụ Page của người khác thì cần App Review.
+**Chưa làm:** webhook, nhiều Page, giao diện. Phục vụ Page của người khác thì cần App Review của Meta.
+
+## Test
+
+`cargo test`
